@@ -122,7 +122,7 @@ if [ $configure -eq 1 ] || [ ! -f "$build/build.ninja" ]; then
 else
     cached="$(sed -n 's/^R2_HOST_RECOMP:FILEPATH=//p' "$build/CMakeCache.txt")"
     if [ "$cached" != "$host_recomp" ] || ! grep -q "^R2_GEN_JOBS:STRING=$gen_jobs\$" "$build/CMakeCache.txt"; then
-        "$cmake" -B "$build" "-DR2_HOST_RECOMP=$host_recomp" "-DR2_GEN_JOBS=$gen_jobs"
+        "$cmake" -S "$root" -B "$build" "-DR2_HOST_RECOMP=$host_recomp" "-DR2_GEN_JOBS=$gen_jobs"
     fi
 fi
 "$cmake" --build "$build" --target mgs_snakes ${jobs:+-j "$jobs"}
