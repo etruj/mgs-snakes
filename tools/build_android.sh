@@ -153,8 +153,8 @@ cp "$root/LICENSE" "$stage/assets/LICENSE.txt"
 
 # manifest (--env: environment variables SDL sets before the program starts), resources, assets
 manifest="$root/android/AndroidManifest.xml"
-if [ -n "$app_env" ] || [ $debuggable -eq 1 ] || [ -n "$label" ]; then
-    APP_ENV="$app_env" DEBUGGABLE="$debuggable" LABEL="$label" "$python" -I - "$manifest" "$stage/AndroidManifest.xml" <<'EOF'
+if [ -n "$app_env" ] || [ $debuggable -eq 1 ] || [ -n "$label" ] || [ -n "$suffix" ]; then
+    APP_ENV="$app_env" DEBUGGABLE="$debuggable" LABEL="$label" SUFFIX="$suffix" "$python" -I - "$manifest" "$stage/AndroidManifest.xml" <<'EOF'
 import html, os, re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 env = [kv.split("=", 1) for kv in os.environ["APP_ENV"].split(";") if "=" in kv]
@@ -166,6 +166,8 @@ if os.environ["DEBUGGABLE"] == "1":
     text, n = re.subn(r"<application(\r?\n)", r'<application\1        android:debuggable="true"\1', text, count=1)
     if not n: sys.exit("could not mark the manifest debuggable")
     print("debuggable test build")
+if os.environ["SUFFIX"]:  # (the provider's authority follows the package: two installs can't share one)
+    text = text.replace('android:authorities="io.github.gminustwo.mgssnakes.', 'android:authorities="io.github.gminustwo.mgssnakes' + os.environ["SUFFIX"] + '.')
 if os.environ["LABEL"]:
     text = text.replace('android:label="@string/app_name"', f'android:label="{html.escape(os.environ["LABEL"])}"')
 open(sys.argv[2], "w", encoding="utf-8").write(text)

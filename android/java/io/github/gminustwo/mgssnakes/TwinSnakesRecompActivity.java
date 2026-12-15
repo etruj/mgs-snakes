@@ -16,6 +16,8 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.util.ArrayList;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -161,6 +163,38 @@ public class TwinSnakesRecompActivity extends SDLActivity {
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    // --- logs (the menu's Logs row) ------------------------------------------------------------
+    /** The share sheet with these session logs (absolute paths, one per line), served read-only by
+     *  LogProvider: another app can read them without any storage permission. */
+    public static void shareLogs(String paths) {
+        ArrayList<Uri> uris = new ArrayList<>();
+        for (String p : paths.split("\n")) {
+            Uri u = LogProvider.uriFor(mSingleton, new File(p));
+            if (u != null) uris.add(u);
+        }
+        if (uris.isEmpty()) return;
+        Intent send;
+        if (uris.size() == 1) {
+            send = new Intent(Intent.ACTION_SEND);
+            send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        } else {
+            send = new Intent(Intent.ACTION_SEND_MULTIPLE);
+            send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        }
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "Twin Snakes Recomp logs");
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent chooser = Intent.createChooser(send, "Share the logs");
+        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        mSingleton.runOnUiThread(() -> {
+            try {
+                mSingleton.startActivity(chooser);
+            } catch (Exception e) {
+                // (no app to share with)
+            }
+        });
     }
 
     // --- restart (the menu's reset, after importing a save) ------------------------------------

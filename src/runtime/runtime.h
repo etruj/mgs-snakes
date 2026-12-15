@@ -189,7 +189,14 @@ template <class F> void onThreadStack(F&& f) { f(); }
 // it off the render thread): the document's address, "" if canceled. openDocument: that document as
 // a disc path, "" if it cannot be opened. rememberDisc: the document is that disc (0 = disc 1) from
 // the next start on (its permission kept).
+// The session logs (main.cpp): this session's, the one before's (empty: none), and whether that one
+// ended in a crash (a FATAL line in it).
+std::string sessionLogPath();
+std::string previousLogPath();
+bool previousSessionCrashed();
 namespace android {
+// Android's share sheet with these logs (the menu's Logs row): Discord, mail, a drive...
+void shareLogs(const std::vector<std::string>& paths);
 std::string pickDocument();
 std::string openDocument(const std::string& uri);
 void rememberDisc(int number, const std::string& uri);

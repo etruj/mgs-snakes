@@ -286,6 +286,14 @@ std::string openDocument(const std::string& uri) {
     const int fd = uri.empty() ? -1 : callIntWithString("openUriFd", uri);
     return fd >= 0 ? "fd:" + std::to_string(fd) : std::string();
 }
+// The share sheet with these logs (up to date: what was written so far is in the file first)
+void shareLogs(const std::vector<std::string>& paths) {
+    rt::logw::sync();
+    std::string list;
+    for (const auto& p : paths)
+        if (!p.empty()) list += (list.empty() ? "" : "\n") + p;
+    if (!list.empty()) callVoidWithString("shareLogs", list);
+}
 void rememberDisc(int number, const std::string& uri) {
     callVoidWithString(number == 1 ? "saveDisc2Uri" : "saveDiscUri", uri);
     logf("disc", "disc %d remembered: %s", number + 1, uri.c_str());
@@ -1121,6 +1129,29 @@ static u32 bootDisc() {
 // stderr, unless R2_LOG_DIR names a folder: they run from the build folder the player may also
 // play from, and must not rotate the player's logs away.
 static std::string s_sessionLog;
+static std::string s_prevLog;  // the session before's log (empty: none)
+namespace rt {
+std::string sessionLogPath() { return s_sessionLog; }
+std::string previousLogPath() { return s_prevLog; }
+// The session before ended in a crash: its log has a FATAL line (a process the system ended has
+// none, and no exit line either). Read once, from the log's last 256 KB.
+bool previousSessionCrashed() {
+    static int crashed = -1;
+    if (crashed < 0) {
+        crashed = 0;
+        if (FILE* f = s_prevLog.empty() ? nullptr : fopen(s_prevLog.c_str(), "rb")) {
+            fseek(f, 0, SEEK_END);
+            const long size = ftell(f);
+            fseek(f, size > (256 << 10) ? size - (256 << 10) : 0, SEEK_SET);
+            std::string tail(size_t(std::min(size, 256l << 10)), '\0');
+            tail.resize(fread(tail.data(), 1, tail.size(), f));
+            fclose(f);
+            crashed = tail.find("FATAL") != std::string::npos;
+        }
+    }
+    return crashed != 0;
+}
+}  // namespace rt
 
 static bool automatedRun() { return getenv("R2_BACKGROUND") || getenv("R2_HEADLESS") || getenv("R2_INPUT"); }
 
@@ -1149,6 +1180,7 @@ static void setupLogOutput(int, char**) {
             closedir(d);
         }
         std::sort(old.begin(), old.end());
+        if (!old.empty()) s_prevLog = dir + "/" + old.back();
         for (size_t i = 0; i + 9 < old.size(); i++) unlink((dir + "/" + old[i]).c_str());
         const time_t t = time(nullptr);
         tm lt{};
@@ -1186,6 +1218,7 @@ static void logSessionHeader(int argc, char** argv) {
     logf("session", "Twin Snakes Recomp %s started %s; exe %s (file written %s)%s", rt::update::version(), now, exe, built.c_str(), args.c_str());
     logf("session", "working directory %s%s%s%s%s", cwd, s_sessionLog.empty() ? "" : "; log ", s_sessionLog.c_str(),
          getenv("APPIMAGE") ? "; AppImage " : "", getenv("APPIMAGE") ? getenv("APPIMAGE") : "");
+    if (rt::previousSessionCrashed()) logf("session", "the session before ended in a crash: %s", s_prevLog.c_str());
 }
 #else
 static void setupLogOutput(int argc, char** argv) {
