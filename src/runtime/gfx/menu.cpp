@@ -1520,6 +1520,23 @@ void pageGame(settings::Settings& s) {
         logf("menu", "launcher: opening Buy Me a Coffee");
         openUrl(kSupportUrl);
     }
+#ifdef __ANDROID__
+    {
+        // the session logs, to another app: a bug report needs them, and Android keeps them in a
+        // folder other apps and a file manager may not reach (Android/data)
+        const bool crashed = previousSessionCrashed();
+        if (buttonRow("Logs", crashed ? "SHARE (LAST TIME CRASHED)" : "SHARE",
+                      "Sends this session's log and the one before to another app (Discord, mail, a drive...), as a bug "
+                      "report asks for. They list the settings, the device and what the game did; the one before tells "
+                      "what happened if the game closed by itself.",
+                      crashed ? IM_COL32(255, 160, 120, 255) : kText)) {
+            std::vector<std::string> paths{sessionLogPath()};
+            if (!previousLogPath().empty()) paths.push_back(previousLogPath());
+            logf("menu", "logs: sharing %zu", paths.size());
+            android::shareLogs(paths);
+        }
+    }
+#endif
     if (confirmRow("Quit to desktop", "QUIT", "PRESS AGAIN: QUIT", s_confirmQuit,
                    "Close Twin Snakes Recomp. What the game saved to its memory card and your save states are kept; progress since the "
                    "last save is not.")) {
