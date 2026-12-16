@@ -102,6 +102,13 @@ void onThreadStack(void (*fn)(void*), void* arg) {
     r2CallOnStack(fn, arg, reinterpret_cast<void*>((u64(lo) + u64(hi - lo) / 2) & ~u64(15)));
 }
 #endif
+}  // namespace rt
+#ifdef __ANDROID__
+// Aurora's hook for its calls that reach Java (patches/aurora/0069: the on-screen keyboard's start and
+// stop, from the menu's frame)
+extern "C" void aurora_platform_call(void (*fn)(void*), void* arg) { rt::onThreadStack(fn, arg); }
+#endif
+namespace rt {
 
 extern volatile u32 g_irqLine;
 
