@@ -769,6 +769,12 @@ void gameStateTick() {
         s_inPlay = !strcmp(kind, "in play");
         s_inScene = !strcmp(kind, "cutscene");
         s_inTitle = !strcmp(kind, "title and menus");
+        // Android: the first title screen of a start after the app was left in play: the menu offers
+        // to resume (a suspend state, savestate.cpp)
+        if (static bool offered = false; s_inTitle && !offered) {
+            offered = true;
+            gfx::offerResume();
+        }
         s_runOn = !cur.empty() && cur != "init" && cur != "demo50a" && !s_inTitle;
         gfx::setHudAnchoring(settings::get().hudEdges && (s_inPlay || !strcmp(kind, "cutscene")));
         // Discord Rich Presence: the area in play (RetroAchievements' name for stages the port has

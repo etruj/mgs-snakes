@@ -288,6 +288,11 @@ std::string openDocument(const std::string& uri) {
     const int fd = uri.empty() ? -1 : callIntWithString("openUriFd", uri);
     return fd >= 0 ? "fd:" + std::to_string(fd) : std::string();
 }
+// The activity's onPause (TwinSnakesRecompActivity.java), on Android's UI thread, before SDL hears of
+// it: a suspend state while the game still runs (savestate.cpp; at most 1.5 s)
+extern "C" JNIEXPORT jboolean JNICALL Java_io_github_gminustwo_mgssnakes_TwinSnakesRecompActivity_nativeSuspend(JNIEnv*, jclass) {
+    return rt::state::suspendAndWait(1500) ? JNI_TRUE : JNI_FALSE;
+}
 // The share sheet with these logs (up to date: what was written so far is in the file first)
 void shareLogs(const std::vector<std::string>& paths) {
     rt::logw::sync();

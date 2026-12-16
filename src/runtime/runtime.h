@@ -282,6 +282,7 @@ bool vsyncAtStart();  // gx_bridge.cpp: V-Sync as Aurora was started with it
 bool launcherShowing();  // gfx/menu.cpp: the launcher is up (the game has not started)
 void toast(const std::string& text, double seconds = 2.5);  // gfx/menu.cpp: a short message on screen
 void requestPause();  // gfx/gx_bridge.cpp: hold the whole game until a touch, a button or a key (the touch PAUSE)
+void offerResume();   // gfx/menu.cpp: Android: open the menu on "Where you left off" when a suspend state is there
 // gfx/touch.cpp: on-screen touch controls (Android): every SDL event, drawn inside a frame,
 // merged into port 1's PADStatus (false: not in use)
 void touchEvent(const void* sdlEvent);
