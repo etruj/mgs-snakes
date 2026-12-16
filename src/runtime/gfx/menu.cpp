@@ -1404,7 +1404,7 @@ void pageGame(settings::Settings& s) {
             const std::string when = state::slotInfo(state::kSuspendSlot);
             const std::string caption = "RESUME" + (when.empty() ? std::string() : "   " + when);
             if (buttonRow("Where you left off", caption.c_str(),
-                          "The game as it was when you last left the app in play (Home, another app, a call): "
+                          "The game as it was when you last left the app (Home, another app, a call): "
                           "it goes on from there.",
                           kAmber)) {
                 state::resumeSuspend();
@@ -1646,7 +1646,8 @@ void pageGame(settings::Settings& s) {
             kText);
 #ifdef __ANDROID__
     if (toggleRow("Suspend in the background", s.autoSuspend,
-                  "Leaving the app in play (Home, another app, a call, the screen off) saves the game as it is, and the "
+                  "Leaving the app during the game - in play, a cutscene or the codec (Home, another app, a call, the "
+                  "screen off) - saves the game as it is, and the "
                   "next start offers to resume it, also after Android closed the app. A save state of its own: the "
                   "slots above are left alone."))
         s_changed = true;

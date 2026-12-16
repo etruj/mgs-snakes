@@ -344,6 +344,7 @@ u32 statusRecord() {
 // The saves and the results screen show it, and it stands still where the game does not count
 // (loads). It also runs on the title screen and in the intro, until a game starts: none there.
 bool s_runOn = false;  // a stage of a run (gameStateTick): not the boot, the title or the intro
+bool gameRunOn() { return s_runOn; }
 int gamePlaySeconds() {
     const u32 rec = s_runOn ? statusRecord() : 0;
     return rec ? int(rd32(rec + recOff(kGameTime)) / (regionId()[3] == 'P' ? 50u : 60u)) : -1;
