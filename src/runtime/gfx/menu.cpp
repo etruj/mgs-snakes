@@ -4358,6 +4358,10 @@ void setOpen(bool open) {
 void offerResume() {
 #ifdef __ANDROID__
     if (s_open || !state::hasSuspend()) return;
+    if (getenv("R2_PAD_SCRIPT") || getenv("R2_TOUCH_SCRIPT") || getenv("R2_INPUT") || getenv("R2_KEY_SCRIPT")) {
+        logf("menu", "a suspend state to resume (not offered: a scripted run)");
+        return;
+    }
     logf("menu", "offering to resume where the player left off");
     setOpen(true);
 #endif
