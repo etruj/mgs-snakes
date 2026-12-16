@@ -298,7 +298,8 @@ std::condition_variable s_suspendCv;
 bool s_suspendTaken = false;
 
 bool suspendAndWait(int timeoutMs) {
-    if (!settings::get().autoSuspend || !gameInPlay()) return false;  // (nothing to come back to at the title or in a cutscene)
+    // in play, in the codec, in a cutscene: not at the boot, the title or its intro (nothing to come back to)
+    if (!settings::get().autoSuspend || !gameRunOn() || cinematicSkip()) return false;
     const u64 t0 = tbNow();
     std::unique_lock lk(s_suspendMu);
     s_suspendTaken = false;

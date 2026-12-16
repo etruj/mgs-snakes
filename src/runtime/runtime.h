@@ -239,6 +239,7 @@ bool cinematicSkip();                         // hle_game.cpp: a cinematic is be
 bool gameInPlay();                            // hle_game.cpp: a stage the player plays (area*), not a menu or cutscene
 bool codecOpen();                             // hle_game.cpp: the codec is on screen (in play)
 bool gameInTitle();                           // hle_game.cpp: the title stage (the title screen and its menus)
+bool gameRunOn();                             // hle_game.cpp: a stage of a run - play, a cutscene - not the boot, the title or its intro
 int gamePlaySeconds();                        // hle_game.cpp: the game's own play time, -1 while no run is on
 bool firstPersonAim();                        // hle_game.cpp: in play, the view is Snake's own (not the crawl view)
 // hle_game.cpp: turn the first-person view by this much at the game's next pad update (view units, 4096
