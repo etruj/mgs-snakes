@@ -15,7 +15,19 @@ import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
 
+import android.widget.Toast;
+
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import java.io.File;
 import java.util.ArrayList;
 import java.io.InputStream;
@@ -30,6 +42,8 @@ import dev.encounter.aurora.AuroraSurface;
 
 public class TwinSnakesRecompActivity extends SDLActivity {
     private static final int REQUEST_DISC = 0x5453;
+    private static final int REQUEST_EXPORT_SAVES = 0x5454;
+    private static final int REQUEST_IMPORT_SAVES = 0x5455;
     private static final String PREFS = "mgs_snakes";
     private static final String KEY_DISC = "disc_uri";
     private static final String KEY_DISC2 = "disc2_uri";
@@ -153,6 +167,13 @@ public class TwinSnakesRecompActivity extends SDLActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_EXPORT_SAVES || requestCode == REQUEST_IMPORT_SAVES) {
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null && sSavesDir != null) {
+                if (requestCode == REQUEST_EXPORT_SAVES) writeSavesZip(data.getData());
+                else readSavesZip(data.getData());
+            }
+            return;
+        }
         if (requestCode == REQUEST_DISC) {
             String uri = null;
             if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
@@ -169,6 +190,135 @@ public class TwinSnakesRecompActivity extends SDLActivity {
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    // --- saves to a .zip and back (the menu's Back up saves / Restore saves) ---------------------
+    // The zip: saves/<card>.raw (the memory card) and states/<slot>.r2s (save states), as in the app's
+    // files folder. An import is checked entry by entry, staged in files/import and applied by the
+    // native side at the next start, before the card opens; the game restarts for it.
+    private static final Pattern SAVE_ENTRY = Pattern.compile("(saves/[A-Za-z0-9_.-]+\\.raw|states/[A-Za-z0-9_.-]+\\.r2s)");
+    private static final long MAX_ENTRY = 256L << 20;
+    private static String sSavesDir;
+
+    private static void toast(String text) {
+        mSingleton.runOnUiThread(() -> Toast.makeText(mSingleton, text, Toast.LENGTH_LONG).show());
+    }
+
+    public static void exportSaves(String filesDir) {
+        sSavesDir = filesDir;
+        mSingleton.runOnUiThread(() -> {
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("application/zip");
+            String day = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+            i.putExtra(Intent.EXTRA_TITLE, "TwinSnakesRecomp-saves-" + day + ".zip");
+            try {
+                mSingleton.startActivityForResult(i, REQUEST_EXPORT_SAVES);
+            } catch (Exception e) {
+                toast("No app to save the file with");
+            }
+        });
+    }
+
+    public static void importSaves(String filesDir) {
+        sSavesDir = filesDir;
+        mSingleton.runOnUiThread(() -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+            try {
+                mSingleton.startActivityForResult(i, REQUEST_IMPORT_SAVES);
+            } catch (Exception e) {
+                toast("No app to choose the file with");
+            }
+        });
+    }
+
+    private static int zipDir(ZipOutputStream z, File dir, String prefix, String suffix) throws java.io.IOException {
+        File[] files = dir.listFiles();
+        if (files == null) return 0;
+        int n = 0;
+        byte[] buf = new byte[1 << 16];
+        for (File f : files) {
+            if (!f.isFile() || !f.getName().endsWith(suffix)) continue;
+            z.putNextEntry(new ZipEntry(prefix + f.getName()));
+            try (FileInputStream in = new FileInputStream(f)) {
+                for (int r; (r = in.read(buf)) > 0; ) z.write(buf, 0, r);
+            }
+            z.closeEntry();
+            n++;
+        }
+        return n;
+    }
+
+    private void writeSavesZip(Uri uri) {
+        new Thread(() -> {
+            try (ZipOutputStream z = new ZipOutputStream(getContentResolver().openOutputStream(uri, "w"))) {
+                int n = zipDir(z, new File(sSavesDir, "saves"), "saves/", ".raw");
+                n += zipDir(z, new File(sSavesDir, "states"), "states/", ".r2s");
+                z.putNextEntry(new ZipEntry("twin-snakes-recomp-saves.txt"));
+                z.write(("Twin Snakes Recomp saves: the memory card (saves/) and save states (states/).\n"
+                        + "Restore them in the menu: GAME > Restore saves.\n").getBytes("UTF-8"));
+                z.closeEntry();
+                toast(n == 0 ? "No saves yet: the .zip is empty" : "Saves backed up: " + n + " file(s)");
+            } catch (Exception e) {
+                toast("Could not write the backup: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    private void readSavesZip(Uri uri) {
+        new Thread(() -> {
+            File stage = new File(sSavesDir, "import");
+            deleteTree(stage);
+            int n = 0;
+            boolean card = false;
+            try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(getContentResolver().openInputStream(uri)))) {
+                byte[] buf = new byte[1 << 16];
+                for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                    String name = e.getName();
+                    if (e.isDirectory() || !SAVE_ENTRY.matcher(name).matches()) continue;  // (anything else is left out)
+                    File out = new File(stage, name);
+                    out.getParentFile().mkdirs();
+                    long total = 0;
+                    try (FileOutputStream o = new FileOutputStream(out)) {
+                        for (int r; (r = z.read(buf)) > 0; ) {
+                            total += r;
+                            if (total > MAX_ENTRY) throw new java.io.IOException(name + " is too large");
+                            o.write(buf, 0, r);
+                        }
+                    }
+                    n++;
+                    if (name.startsWith("saves/")) card = true;
+                }
+            } catch (Exception e) {
+                deleteTree(stage);
+                toast("Could not read that file: " + e.getMessage());
+                return;
+            }
+            if (n == 0) {
+                deleteTree(stage);
+                toast("No Twin Snakes saves in that file");
+                return;
+            }
+            try {
+                new File(stage, "ready").createNewFile();
+            } catch (java.io.IOException e) {
+                deleteTree(stage);
+                toast("Could not prepare the import");
+                return;
+            }
+            toast("Restoring " + n + " file(s)" + (card ? "" : " (save states only)") + ": restarting");
+            restartApp();
+        }).start();
+    }
+
+    private static void deleteTree(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null)
+            for (File k : kids) deleteTree(k);
+        f.delete();
     }
 
     // --- leaving the app (the menu's "Suspend in the background") ------------------------------
