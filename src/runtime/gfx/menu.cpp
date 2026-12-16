@@ -1184,6 +1184,7 @@ void heading(const char* text) {
 bool s_changed = false, s_display = false;
 float s_touchScroll = 0.f;  // points a finger dragged the page since the last frame (menuTouchScroll)
 bool s_confirmQuit = false;   // quitting asks for a second press
+bool s_confirmImportSaves = false;  // (Saves > IMPORT: a second press chooses the .zip)
 bool s_confirmReset = false;  // so does resetting
 bool s_confirmLauncher = false;  // and going back to the launcher
 
@@ -1546,6 +1547,19 @@ void pageGame(settings::Settings& s) {
             if (!previousLogPath().empty()) paths.push_back(previousLogPath());
             logf("menu", "logs: sharing %zu", paths.size());
             android::shareLogs(paths);
+        }
+        // the memory card and the save states, to a .zip and back (a backup, another phone)
+        if (buttonRow("Back up saves", "EXPORT",
+                      "Writes the memory card (the game's own saves) and your save states into one .zip, where you "
+                      "choose: Google Drive, Downloads, a USB stick. Android removes them with the app otherwise.")) {
+            logf("menu", "saves: export");
+            android::exportSaves();
+        }
+        if (confirmRow("Restore saves", "IMPORT", "PRESS AGAIN: CHOOSE THE .ZIP", s_confirmImportSaves,
+                       "Brings back the saves from a .zip made with EXPORT. The game restarts with them; the saves "
+                       "they replace are kept in the backup folder next to them.")) {
+            logf("menu", "saves: import");
+            android::importSaves();
         }
     }
 #endif
@@ -4327,6 +4341,7 @@ void setOpen(bool open) {
     s_confirmReset = false;
     s_confirmLauncher = false;
     s_confirmLogout = false;
+    s_confirmImportSaves = false;
     s_textEditing = false;
     if (open) s_raDolphin = -1;  // (Dolphin may have logged in meanwhile)
     if (open) s_padPsPressed = false;  // (the hints name port 1's controller's buttons until a press)
