@@ -65,6 +65,12 @@ public class TwinSnakesRecompActivity extends SDLActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        sNativeReady = true;  // (libmain.so is loaded by now: SDL loads it in onCreate)
+    }
+
+    @Override
     protected String[] getLibraries() {
         return new String[] {"main"};
     }
@@ -163,6 +169,25 @@ public class TwinSnakesRecompActivity extends SDLActivity {
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    // --- leaving the app (the menu's "Suspend in the background") ------------------------------
+    /** A suspend state while the game still runs (the native side waits for its snapshot, at most
+     *  1.5 s; nothing when not in play or the setting is off). Before SDL hears of the pause: once it
+     *  has, the game thread stops. */
+    private static native boolean nativeSuspend();
+    private static boolean sNativeReady = false;
+
+    @Override
+    protected void onPause() {
+        if (sNativeReady) {
+            try {
+                nativeSuspend();
+            } catch (Throwable e) {
+                // (the library is not loaded)
+            }
+        }
+        super.onPause();
     }
 
     // --- logs (the menu's Logs row) ------------------------------------------------------------

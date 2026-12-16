@@ -1398,6 +1398,19 @@ void pageGame(settings::Settings& s) {
     updateSection();
     if (!s_launcher) {  // in play: what is wanted most, first (issue #27)
         heading("QUICK");
+#ifdef __ANDROID__
+        if (state::hasSuspend()) {  // (the app was left in play last time: its suspend state)
+            const std::string when = state::slotInfo(state::kSuspendSlot);
+            const std::string caption = "RESUME" + (when.empty() ? std::string() : "   " + when);
+            if (buttonRow("Where you left off", caption.c_str(),
+                          "The game as it was when you last left the app in play (Home, another app, a call): "
+                          "it goes on from there.",
+                          kAmber)) {
+                state::resumeSuspend();
+                setOpen(false);
+            }
+        }
+#endif
         if (buttonRow("Resume", "BACK TO THE GAME", "Close this menu and go on playing.", kAmber)) setOpen(false);
         {
             settings::Settings& st = settings::get();
@@ -1540,6 +1553,9 @@ void pageGame(settings::Settings& s) {
                    "Close Twin Snakes Recomp. What the game saved to its memory card and your save states are kept; progress since the "
                    "last save is not.")) {
         logf("menu", "quit to desktop");
+#ifdef __ANDROID__
+        state::dropSuspend();  // (the player ended the session: nothing to resume next time)
+#endif
         quitToDesktop();
     }
     heading("GAMEPLAY");
@@ -1614,6 +1630,13 @@ void pageGame(settings::Settings& s) {
             "Meryl's codec frequency, printed on the back of the game's case: when the game asks you to contact "
             "her, tune the codec to 140.15 and call.",
             kText);
+#ifdef __ANDROID__
+    if (toggleRow("Suspend in the background", s.autoSuspend,
+                  "Leaving the app in play (Home, another app, a call, the screen off) saves the game as it is, and the "
+                  "next start offers to resume it, also after Android closed the app. A save state of its own: the "
+                  "slots above are left alone."))
+        s_changed = true;
+#endif
     heading("CINEMATICS");
     if (toggleRow("Skip intro logos", s.skipLogos,
                   "The game starts on the title screen: the logos and the intro movie are skipped. The memory card "
@@ -4314,6 +4337,16 @@ void setOpen(bool open) {
 }
 
 }  // namespace
+
+// Android: the title screen of a start after the app was left in play: the menu opens on QUICK, its
+// first row "Where you left off" (hle_game.cpp)
+void offerResume() {
+#ifdef __ANDROID__
+    if (s_open || !state::hasSuspend()) return;
+    logf("menu", "offering to resume where the player left off");
+    setOpen(true);
+#endif
+}
 
 // ---------------------------------------------------------------------------------------
 // interface
