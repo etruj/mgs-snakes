@@ -63,6 +63,7 @@
 #include "../file_mods.h"
 #include "../mods.h"
 #include "../achievements.h"
+#include "../character_list.h"
 #include "../cpu_speed.h"
 #include "../discord.h"
 #include "../update.h"
@@ -1573,6 +1574,22 @@ void pageGame(settings::Settings& s) {
         quitToDesktop();
     }
     heading("GAMEPLAY");
+    {
+        // Play as another character (character_swap.cpp): Snake's body is theirs from the next stage load
+        const bool sel = rowBegin("Play as",
+                                  s_launcher ? "Snake's body is another character's, moving with Snake's own moves: the "
+                                               "game's own models, read from your disc. Cutscenes keep Snake."
+                                             : "Snake's body is another character's, moving with Snake's own moves: the "
+                                               "game's own models, read from your disc. It changes at the next area "
+                                               "(a door, an elevator, a cutscene) or loaded save. Cutscenes keep Snake.");
+        const int n = chars::kCount;
+        const int cur = std::clamp(s.playAs, 0, n - 1);
+        const int next = choiceStep(cur, n, selector("playas", chars::kList[cur].label, cur > 0, cur < n - 1, sel), sel);
+        if (next != cur) {
+            s.playAs = next;
+            s_changed = true;
+        }
+    }
     if (toggleRow("Pause in this menu", s.pauseInMenu,
                   "The game holds still while this menu is open in play: no time passes for it, sound stops, and it "
                   "goes on where it was when the menu closes. Off: the game keeps running behind the menu."))
@@ -3222,10 +3239,10 @@ void pageMods(settings::Settings& s) {
         }
     }
     if (toggleRow("Prefetch textures", s.prefetchTextures,
-                  s_launcher ? "Loads the texture packs into memory before the game starts (up to half the RAM, as "
-                               "Dolphin): textures appear sharp the first time."
-                             : "Loads the texture packs into memory before the game starts (up to half the RAM, as "
-                               "Dolphin): textures appear sharp the first time. Takes effect at the next start.")) {
+                  s_launcher ? "Loads the texture packs into memory before the game starts: textures appear sharp the first "
+                               "time. A big pack takes several GB more (up to half the RAM): leave it off with 16 GB or less."
+                             : "Loads the texture packs into memory before the game starts: textures appear sharp the first "
+                               "time. A big pack takes several GB more (up to half the RAM): leave it off with 16 GB or less. Takes effect at the next start.")) {
         s_changed = true;
         if (s_launcher) mods::reloadTextures();  // (the game has not started: this start gets it)
     }
