@@ -127,7 +127,7 @@ void onThreadStack(void (*fn)(void*), void* arg) {
 #endif
 }  // namespace rt
 #ifdef __ANDROID__
-// Aurora's hook for its calls that reach Java (patches/aurora/0069: the on-screen keyboard's start and
+// Aurora's hook for its calls that reach Java (patches/aurora/0070: the on-screen keyboard's start and
 // stop, from the menu's frame)
 extern "C" void aurora_platform_call(void (*fn)(void*), void* arg) { rt::onThreadStack(fn, arg); }
 #endif
